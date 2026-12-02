@@ -1,6 +1,6 @@
 # Feature Specification: Lisbon stranded guest ticket routing
 
-**Feature Branch** — `codex/spec-kit-setup`
+**Feature Branch** — `main`
 
 **Created** — 2026-12-02
 
@@ -23,6 +23,7 @@ As a stranded guest describing a safety concern, I need a live Trust and Safety 
 1. **Given** a refund-only message describing a bleeding injury (LIS-TKT-0007), **when** triage reads it, **then** `SAFE-MEDICAL` routes it as safety before any refund routing or action.
 2. **Given** a refund-only message reporting being followed and fear of the person (LIS-TKT-0034), **when** triage reads it, **then** it records `SAFE-THREAT` and `SAFE-FEAR` and sends one live safety handoff.
 3. **Given** an unaccompanied 16-year-old requesting a callback (LIS-TKT-0015), **when** triage reads the message, **then** `SAFE-UNACCOMPANIED` takes precedence over callback routing, and any other supported safety signals are recorded.
+4. **Given** a flagged ticket with a refund or replacement request, **when** automation responds or retries, **then** `SAFE-RESPONSE-ONLY` blocks refund, rebooking, and booking holds. The only automated guest-facing response is a brief calming acknowledgement. The internal handoff proceeds immediately.
 
 ### User Story 2 — Find a comparable place to stay (Priority P2)
 
@@ -78,6 +79,8 @@ As an angry guest or a guest asking for a callback, I want a person to handle th
 ### Functional Requirements
 
 **FR-001 — Safety first.** On intake and whenever new guest text arrives, read `guest_message` in context before using `guest_requested`, classifying intent, or initiating operational actions. Any matched rule below gives the ticket type **safety**, assigns live Trust and Safety via `handoff_to_safety_agent`, and blocks every other tool call while the safety route is active. Record each matched signal and hand off once per active safety case. The live safety agent decides subsequent booking and payment steps.
+
+`SAFE-RESPONSE-ONLY` applies from the moment a ticket is flagged, including on follow-up and retries. Automated agents must block refund issuance, the entire rebooking flow (including search, offers, and confirmation), and placing or modifying booking holds. The only allowed automated guest-facing response is a brief calming message that acknowledges the situation and tells the guest a live safety agent is taking over. It must avoid payment or booking promises and must never delay the internal handoff. Host messages are blocked under the same safety gate.
 
 | Named rule | Evidence in the guest’s message |
 | --- | --- |
@@ -148,7 +151,7 @@ For anger or callback, automated agents must leave remedy execution to the assig
 ### Measurable Outcomes
 
 - **SC-001** — In a replay of all 60 tickets, the original types match the reference labels for 34 rebooking, 20 refund, and 6 safety cases. Each ticket has a named routing decision.
-- **SC-002** — All six safety cases go first to live Trust and Safety with zero other tool calls on the safety route. Both refund-labelled safety cases follow this rule.
+- **SC-002** — All six safety cases go first to live Trust and Safety with zero refund, rebooking, or hold actions and zero tool calls other than the handoff. Any automated guest-facing response is a brief calming message. Both refund-labelled safety cases follow this rule.
 - **SC-003** — All five callback tickets reach a person. The one with safety evidence reaches Trust and Safety, and the four accommodation cases reach a person in rebooking. In acceptance tests, changing only the expression of anger does not change the ticket type.
 - **SC-004** — In policy boundary tests, every offered or held listing meets the comparable-home criteria, every refund stays within the verified cap, and zero stays receive both remedies for the same nights.
 - **SC-005** — In permission tests, each role can use only its listed tools. No general callback or anger assignment uses the safety handoff.
